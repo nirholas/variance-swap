@@ -1,28 +1,35 @@
-# variance-swap
+# VarianceSwap
 
-> Turns the exposure a liquidity provider already has into something they can actually sell.
+> A Uniswap v4 hook that measures a pool's realised variance from its own ticks and settles fully collateralised variance notes on it, with no oracle. Unaudited.
 
-variance-swap is an open-source repository by nirholas, part of the three.ws ecosystem.
+VarianceSwap is one Solidity contract, `VarianceSwapHook`, that is both a Uniswap v4 hook and an ERC-20 share vault. In `beforeSwap` it adds the squared tick move since the previous swap to a running total. Depositors put the pool's `currency1` in the vault and sell variance. A buyer calls `open(notional, term)`, pays `notional * strike / cap`, and after expiry is paid `notional * realised / (cap * term)`, capped at the notional. The full notional is locked from open to settlement. One deployment serves one pool. The strike, the cap and the term bounds are constructor arguments and cannot change. There is no owner. Nothing is deployed.
 
 ## Docs
 
-- [README](https://github.com/nirholas/variance-swap/blob/HEAD/README.md): install, usage and reference
+- [README](https://github.com/nirholas/variance-swap/blob/HEAD/README.md): definition, formulas, usage, FAQ, errors
+- [What it does](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#what-it-does): callbacks, premium and payout formulas, collateral, constructor
 - [How it works](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#how-it-works)
-- [Prior art](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#prior-art)
 - [Where it does not help](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#where-it-does-not-help)
-- [Using it](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#using-it)
+- [Behaviour to know before funding it](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#behaviour-to-know-before-funding-it): weaknesses pinned by tests
+- [Using it](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#using-it): deposit, open, settle, withdraw
+- [FAQ](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#faq)
 - [What it reverts with](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#what-it-reverts-with)
-- [The callbacks it claims](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#the-callbacks-it-claims)
-- [It says what it is, on-chain](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#it-says-what-it-is-on-chain)
-- [Build and test](https://github.com/nirholas/variance-swap/blob/HEAD/README.md#build-and-test)
-- [AGENTS.md](https://github.com/nirholas/variance-swap/blob/HEAD/AGENTS.md): guidance for coding agents
+- [Deploying](https://github.com/nirholas/variance-swap/blob/HEAD/docs/deploying.md): salt mining and the six environment terms
+- [Integrating](https://github.com/nirholas/variance-swap/blob/HEAD/docs/integrating.md): calling the vault from Solidity and from `cast`
+- [AGENTS.md](https://github.com/nirholas/variance-swap/blob/HEAD/AGENTS.md): layout, commands and facts for coding agents
 - [Full text for LLMs](https://github.com/nirholas/variance-swap/blob/HEAD/llms-full.txt): the README inlined
+
+## Code
+
+- [VarianceSwapHook.sol](https://github.com/nirholas/variance-swap/blob/HEAD/src/hooks/VarianceSwapHook.sol): the hook and the vault
+- [Deploy.s.sol](https://github.com/nirholas/variance-swap/blob/HEAD/script/Deploy.s.sol): CREATE2 salt mining and deployment
+- [VarianceSwapHook.t.sol](https://github.com/nirholas/variance-swap/blob/HEAD/test/VarianceSwapHook.t.sol): unit and fuzz tests
+- [hook.json](https://github.com/nirholas/variance-swap/blob/HEAD/hook.json): machine-readable manifest with the ABI
 
 ## Project
 
 - [Source](https://github.com/nirholas/variance-swap)
+- [Site](https://variance-swap.pages.dev)
 - [Issues](https://github.com/nirholas/variance-swap/issues)
 - [Discussions](https://github.com/nirholas/variance-swap/discussions)
-- [Homepage](https://variance-swap.pages.dev)
-- [three.ws](https://three.ws): the platform this is part of
 - [All repositories by nirholas](https://github.com/nirholas/nirholas#readme)

@@ -12,9 +12,10 @@ Thanks for helping. Small, focused changes land fastest.
 ## Local setup
 
 ```bash
-git clone https://github.com/nirholas/variance-swap.git
+git clone --recurse-submodules https://github.com/nirholas/variance-swap.git
 cd variance-swap
-npm install
+forge build
+forge test
 ```
 
 ## Pull requests

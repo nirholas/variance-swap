@@ -2,7 +2,7 @@
   "name": "variance-swap",
   "version": "1.0.0",
   "private": true,
-  "description": "Turns the exposure a liquidity provider already has into something they can actually sell.",
+  "description": "A Uniswap v4 hook that measures a pool's realised variance from its own ticks and settles fully collateralised variance notes on it, with no oracle. Unaudited.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -20,7 +20,13 @@
     "volatility",
     "variance-swap",
     "oracle-free",
-    "no-admin"
+    "no-admin",
+    "uniswap-v4-hooks",
+    "foundry",
+    "ethereum",
+    "realized-variance",
+    "loss-versus-rebalancing",
+    "liquidity-provider"
   ],
   "scripts": {
     "build": "node web/build.mjs",

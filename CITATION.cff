@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: If you use this software, please cite it as below.
-title: "variance-swap"
-abstract: "Turns the exposure a liquidity provider already has into something they can actually sell."
+title: "VarianceSwap"
+abstract: "A Uniswap v4 hook that measures a pool's realised variance from its own ticks and settles fully collateralised variance notes on it, with no oracle. Unaudited."
 license: Apache-2.0
 repository-code: "https://github.com/nirholas/variance-swap"
-url: "https://three.ws"
+url: "https://variance-swap.pages.dev"
 authors:
   - name: three.ws
     website: "https://three.ws"

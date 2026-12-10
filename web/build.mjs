@@ -17,6 +17,8 @@ const SITE = "https://variance-swap.pages.dev";
 const REPO = "https://github.com/nirholas/variance-swap";
 const CATALOGUE = "https://hookforge.pages.dev";
 
+const constructorInputs = (hook.abi ?? []).find((entry) => entry.type === "constructor")?.inputs ?? [];
+
 let page = readFileSync(join(HERE, "src", "index.html"), "utf8");
 
 // A local deploy writes web/local.json. Merge it over the baked-in config so the demo points at the chain the
@@ -71,7 +73,7 @@ writeFileSync(
 
 > ${hook.summary}
 
-A production Uniswap v4 hook. Source: ${REPO}. Part of the HookForge catalogue: ${CATALOGUE}
+${hook.name} is a Uniswap v4 hook with a built-in collateral vault. It measures a pool's realised variance from its own ticks and settles fully collateralised variance notes on it, with no oracle. It is unaudited and nothing is deployed. Source: ${REPO}. Part of the HookForge catalogue: ${CATALOGUE}
 
 ## How it works
 ${hook.description}
@@ -86,11 +88,20 @@ ${hook.limitation}
 Slug: ${hook.slug}
 Contract: ${hook.contract}
 Callbacks: ${Object.entries(hook.permissions ?? {}).filter(([, on]) => on).map(([n]) => n).join(", ") || "none"}
-Parameters: ${(hook.configure?.fields ?? []).map((f) => f.name + " (" + f.type + ")").join(", ") || "none"}
+Constructor: ${constructorInputs.map((i) => i.name.replace(/^_/, "") + " (" + i.type + ")").join(", ") || "none"}
+Per-pool configuration: ${(hook.configure?.fields ?? []).map((f) => f.name + " (" + f.type + ")").join(", ") || "none, every term is a constructor argument"}
+Pools per deployment: one, bound at the first initialize
+Holds funds: yes, the vault's collateral and note premiums
+Premium: notional * strikePerSecond / capPerSecond
+Payout: notional * min(realised, capPerSecond * term) / (capPerSecond * term)
 Dynamic fee required: ${hook.properties?.dynamicFee ? "yes" : "no"}
 
 ## Caveats
 - Unaudited.
+- A depositor who withdraws before a note settles leaves its payout to the depositors who remain.
+- A note keeps accruing variance after expiry until somebody calls settle.
+- Whoever initializes a pool with the hook first chooses the pool and the collateral, permanently.
+- The collateral must be a plain ERC-20: no transfer fee, no rebasing.
 - A deployment with status "deterministic" is a mined CREATE2 address with no code at it yet. Never present one as live.
 `,
 );
