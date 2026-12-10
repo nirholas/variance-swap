@@ -7,6 +7,7 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {stdError} from "forge-std/StdError.sol";
 
 import {VarianceSwapHook} from "src/hooks/VarianceSwapHook.sol";
 import {ForgeTest} from "./utils/ForgeTest.sol";
@@ -267,6 +268,96 @@ contract VarianceSwapHookTest is ForgeTest {
         hook.settle(note);
         vm.expectRevert(VarianceSwapHook.NoSuchNote.selector);
         hook.settle(note);
+    }
+
+    // --- behaviour to know before funding it --------------------------------
+
+    /// @dev The move a swap makes is recorded by the next swap, so the last move before a settlement is not counted.
+    function test_theLastSwapsMoveIsNotCountedUntilAnotherSwap() public {
+        swap(poolKey, true, -5e18, ZERO_BYTES);
+        assertEq(hook.cumulativeVariance(), 0, "the price moved but nothing has observed it yet");
+
+        swap(poolKey, true, -1e15, ZERO_BYTES);
+        assertGt(hook.cumulativeVariance(), 0, "the next swap records it");
+    }
+
+    /// @dev A note is judged on everything the pool did up to the moment somebody settles it, not up to its expiry.
+    function test_aNoteKeepsAccruingUntilSomebodySettlesIt() public {
+        _fund(1_000e18);
+        vm.prank(buyer);
+        uint256 note = hook.open(10e18, MIN_TERM);
+
+        vm.warp(block.timestamp + MIN_TERM + 1);
+        assertEq(hook.payoutIfSettledNow(note), 0, "the pool was still for the whole term");
+
+        _shake(4, 20e18);
+        assertEq(hook.payoutIfSettledNow(note), 10e18, "moves made after expiry count until the note is settled");
+    }
+
+    /// @dev Shares are valued at totalCollateral, which does not shrink until a note is settled. A depositor who
+    /// withdraws while a payout is already owed leaves all of it to the depositors who stay.
+    function test_aDepositorWhoLeavesBeforeSettlementLeavesThePayoutToTheRest() public {
+        address early = address(0xEA51E);
+        deal(address(collateral), early, 1_000e18);
+        vm.prank(early);
+        collateral.approve(address(hook), type(uint256).max);
+
+        _fund(1_000e18);
+        vm.prank(early);
+        uint256 earlyShares = hook.deposit(1_000e18);
+
+        vm.prank(buyer);
+        uint256 note = hook.open(500e18, MIN_TERM);
+
+        _shake(4, 20e18);
+        vm.warp(block.timestamp + MIN_TERM);
+        assertEq(hook.payoutIfSettledNow(note), 500e18, "the whole notional is already owed");
+
+        vm.prank(early);
+        uint256 took = hook.withdraw(earlyShares);
+        assertEq(took, 1_025e18, "left with the deposit and half the premium");
+
+        hook.settle(note);
+
+        uint256 stayedShares = hook.balanceOf(seller);
+        vm.prank(seller);
+        uint256 left = hook.withdraw(stayedShares);
+        assertApproxEqAbs(left, 525e18, 1e6, "the depositor who stayed paid the whole 500");
+    }
+
+    /// @dev One note may lock every unit the vault holds. If it pays in full the shares remain but the collateral is
+    /// zero, and the share-price division in deposit has nothing to divide by.
+    function test_aFullPayoutLeavesTheVaultUnableToTakeDeposits() public {
+        _fund(900e18);
+        vm.prank(buyer);
+        uint256 note = hook.open(1_000e18, MIN_TERM);
+        assertEq(hook.freeCollateral(), 0, "the premium of 100 plus the 900 deposited are all locked");
+
+        _shake(4, 20e18);
+        vm.warp(block.timestamp + MIN_TERM);
+        hook.settle(note);
+        assertEq(hook.totalCollateral(), 0, "everything was paid out");
+        assertGt(hook.totalSupply(), 0, "but the shares still exist");
+
+        vm.prank(seller);
+        vm.expectRevert(stdError.divisionError);
+        hook.deposit(100e18);
+    }
+
+    /// @dev Binding is first come, first served: whoever initializes a pool with this hook's address first chooses
+    /// the pool and, with it, the collateral currency.
+    function test_whoeverInitializesFirstChoosesThePoolAndTheCollateral() public {
+        VarianceSwapHook fresh = VarianceSwapHook(_deploy(0x6666));
+        PoolKey memory strangers = PoolKey(
+            Currency.wrap(address(0x1111)), Currency.wrap(address(0x2222)), 3000, 60, IHooks(address(fresh))
+        );
+        vm.prank(address(0xBAD));
+        manager.initialize(strangers, SQRT_PRICE_1_1);
+        assertEq(Currency.unwrap(fresh.collateral()), address(0x2222), "the stranger's currency is the collateral now");
+
+        PoolKey memory intended = PoolKey(currency0, currency1, 3000, 60, IHooks(address(fresh)));
+        vm.expectRevert();
+        manager.initialize(intended, SQRT_PRICE_1_1);
     }
 
     // --- invariants ---------------------------------------------------------
